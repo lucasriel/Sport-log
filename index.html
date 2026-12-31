@@ -164,7 +164,8 @@ const kw=s=>{const t=add(mon(s),3);return 1+Math.floor((U(t)-U(t.slice(0,4)+'-01
 const isDay=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&!isNaN(U(s));
 const fmt=(s,o)=>new Intl.DateTimeFormat('de-DE',{timeZone:'UTC',...o}).format(U(s));
 const dShort=s=>fmt(s,{weekday:'short',day:'numeric',month:'numeric'}),dLong=s=>fmt(s,{day:'numeric',month:'long'});
-const span=w=>{const e=add(w,6);return w.slice(5,7)===e.slice(5,7)?`${+w.slice(8)}. bis ${dLong(e)}`:`${dLong(w)} bis ${dLong(e)}`};
+const dDay=s=>fmt(s,{weekday:'long',day:'numeric',month:'long'});
+const span=w=>{const e=w===end()?due():add(w,6);return w.slice(5,7)===e.slice(5,7)?`${+w.slice(8)}. bis ${dLong(e)}`:`${dLong(w)} bis ${dLong(e)}`};
 const eur=c=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',minimumFractionDigits:c%100?2:0,maximumFractionDigits:2}).format(c/100);
 const nint=(v,d,lo,hi)=>{v=Math.round(Number(v));return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d};
 const rid=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>'abcdefghijklmnopqrstuvwxyz234567'[b&31]).join('');
@@ -191,24 +192,27 @@ function merge(id,inc){
     if(!c||r[0]>c[0]||(r[0]===c[0]&&JSON.stringify(r[1])>JSON.stringify(c[1]))){o[k]=[r[0],r[1]??null];ch=true}}
   return ch}
 const G=(k,d)=>S.g[k]&&S.g[k][1]!=null?S.g[k][1]:d;
-const start=()=>isDay(G('s'))?mon(G('s')):mon(today()),end=()=>{const e=isDay(G('e'))?mon(G('e')):add(start(),51*7);return e<start()?start():e};
+const start=()=>isDay(G('s'))?mon(G('s')):mon(today()),// Stichtag: letzter Tag, der zählt. Der erste PayPal-Pool läuft bis 26.6.2027, darum dort eine Woche vorher Schluss
+ defZ=a=>a<'2027-06-14'?'2027-06-19':add(a,24*7-2),
+ due=()=>{const z=isDay(G('z'))?G('z'):defZ(start());return z<start()?add(start(),6):z},end=()=>mon(due()),
+ poolEnd=()=>isDay(G('y'))?G('y'):add(due(),7);
 const rules=()=>Object.keys(S.g).filter(k=>k.startsWith('r:')&&isDay(k.slice(2))&&S.g[k][1]).map(k=>({w:k.slice(2),g:nint(S.g[k][1].g,30,5,1000),f:nint(S.g[k][1].f,500,0,100000),b:S.g[k][1].b})).sort((a,b)=>a.w<b.w?-1:1);
 const rule=w=>{const r=rules();let x=r[0]||{g:30,f:500,w:start()};for(const y of r)if(y.w<=w)x=y;return x};
-const winners=()=>nint(G('w'),3,1,20),jokers=()=>nint(G('j'),0,0,52);
+const split=()=>{const q=G('q');return Array.isArray(q)&&q.length===3&&q.every(x=>Number.isInteger(x)&&x>=0)&&q[0]+q[1]+q[2]===100?q:[65,25,10]},splitText=()=>split().filter(x=>x).join(' / ')+' %',jokers=()=>nint(G('j'),0,0,52);
 const pool=()=>{try{const u=new URL(G('l',''));return u.protocol==='https:'&&/(^|\.)paypal\.(com|me)$/.test(u.hostname)?u.href:''}catch(e){return ''}};
 const members=()=>Object.keys(S.m).filter(i=>S.m[i].i&&S.m[i].i[1]&&S.m[i].i[1].n).map(i=>{const v=S.m[i].i[1];return {id:i,n:String(v.n).slice(0,24),c:COL[nint(v.c,0,0,99)%COL.length],ci:v.c,f:isDay(v.f)?mon(v.f):start(),x:isDay(v.x)?mon(v.x):null,raw:v}}).sort((a,b)=>a.n.localeCompare(b.n,'de'));
 const sessions=id=>Object.keys(S.m[id]||{}).filter(k=>k.startsWith('s:')&&S.m[id][k][1]&&isDay(S.m[id][k][1].d)).map(k=>{const v=S.m[id][k][1];return {k,d:v.d,m:nint(v.m,0,0,1440),a:String(v.a||'Sport').slice(0,30),late:v.c&&local(new Date(v.c))>add(mon(v.d),6)}}).sort((a,b)=>a.d<b.d?-1:1);
 const flag=(id,k)=>!!(S.m[id]&&S.m[id][k]&&S.m[id][k][1]);
 function calc(){
-  const s=start(),e=end(),cur=mon(today()),ws=[];for(let w=s;w<=e;w=add(w,7))ws.push(w);
+  const s=start(),e=end(),z=due(),t=today(),cur=mon(t),ws=[];for(let w=s;w<=e;w=add(w,7))ws.push(w);
   const ms=members().map(m=>{
     const by={},o={...m,by,wk:{},missed:0,done:0,min:0,due:0,paid:0,jok:0,open:[],fines:[]};
-    for(const x of sessions(m.id)){const w=mon(x.d);(by[w]=by[w]||[]).push(x)}
+    for(const x of sessions(m.id)){if(x.d>z)continue;const w=mon(x.d);(by[w]=by[w]||[]).push(x)}
     o.sum=w=>(by[w]||[]).reduce((a,x)=>a+x.m,0);
     for(const w of ws){
       const r=rule(w),n=o.sum(w);let st;
       if(w<m.f||(m.x&&w>=m.x)||flag(m.id,'o:'+w))st='out';
-      else if(n>=r.g)st='done';else if(flag(m.id,'j:'+w))st='joker';else if(w>cur)st='future';else if(w===cur)st='open';else st='missed';
+      else if(n>=r.g)st='done';else if(flag(m.id,'j:'+w))st='joker';else if(w>cur)st='future';else if(w===cur&&t<=z)st='open';else st='missed';
       if(st==='joker')o.jok++;
       if(st!=='out')o.min+=n;
       if(st==='done')o.done++;
@@ -219,10 +223,12 @@ function calc(){
   const act=ms.filter(m=>!m.x||m.x>e).sort((a,b)=>a.missed-b.missed||b.min-a.min||a.n.localeCompare(b.n,'de'));
   const same=(a,b)=>a.missed===b.missed&&a.min===b.min;
   act.forEach((m,i)=>m.rank=i&&same(m,act[i-1])?act[i-1].rank:i+1);
-  const pot=ms.reduce((a,m)=>a+m.due,0),paid=ms.reduce((a,m)=>a+m.paid,0),W=winners();
-  const win=act.filter((m,i)=>i<W||same(m,act[W-1])),base=win.length?Math.floor(pot/win.length):0;
-  win.forEach((m,i)=>m.get=base+(i<pot-base*win.length?1:0));
-  return {s,e,cur,ws,ms,act,gone:ms.filter(m=>!act.includes(m)),pot,paid,win,over:cur>e,pre:cur<s,me:ms.find(m=>m.id===mem.me)}}
+  const pot=ms.reduce((a,m)=>a+m.due,0),paid=ms.reduce((a,m)=>a+m.paid,0),q=split();
+  // Exakt gleichauf: die Anteile der belegten Plätze werden geteilt
+  for(let i=0;i<act.length;){let j=i;while(j<act.length&&same(act[i],act[j]))j++;const p=q.slice(i,j).reduce((a,x)=>a+x,0)/(j-i);for(;i<j;i++)act[i].pct=p}
+  const win=act.filter(m=>m.pct),all=win.reduce((a,m)=>a+m.pct,0);let rest=pot;
+  win.forEach(m=>{m.get=Math.floor(pot*m.pct/all+1e-6);rest-=m.get});win.forEach((m,i)=>{if(i<rest)m.get++});
+  return {s,e,cur,ws,ms,act,gone:ms.filter(m=>!act.includes(m)),pot,paid,win,z,over:t>z||(t===z&&act.length>0&&act.every(m=>m.wk[e]!=='open')),pre:cur<s,me:ms.find(m=>m.id===mem.me)}}
 
 /* ---------- Verbindung: verschlüsselt über freie Nachrichten-Server, jedes Handy hat alles ---------- */
 const BROKERS=window.TEST_BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt'];
@@ -316,12 +322,13 @@ function run(p,w){
 
 /* ---------- Ansichten ---------- */
 const nm=m=>esc(m.n)+(m.id===mem.me?' (du)':'');
+const pc=n=>new Intl.NumberFormat('de-DE',{maximumFractionDigits:1}).format(n)+' %';
 const times=n=>n===1?'1 Woche':n+' Wochen';
 function vWeek(D){
   const lo=D.pre?D.cur:D.s,hi=D.over?D.e:D.cur;if(!week||week>hi||week<lo)week=hi;
-  const w=week,r=rule(w),me=D.me,now=w===D.cur,left=7-((new Date(U(today())).getUTCDay()+6)%7),st=me&&me.wk[w],need=me?r.g-me.sum(w):0;
+  const w=week,r=rule(w),me=D.me,now=w===D.cur,left=Math.round((U(w===D.e?D.z:add(w,6))-U(today()))/DAY)+1,st=me&&me.wk[w],need=me?r.g-me.sum(w):0;
   const next=rules().find(x=>x.w>D.cur&&x.w>D.s&&x.w<=D.e);
-  let lead=D.pre?`Aufwärmen. Es zählt ab Montag, ${dLong(D.s)}.`:st==='out'?'Diese Woche zählt für dich nicht mit.':need<=0?'Geschafft, diese Woche ist sicher.':st==='joker'?'Joker eingesetzt, die Woche zählt nicht als ausgelassen.':now?`Noch ${need} Min, ${left===1?'heute ist der letzte Tag':'noch '+left+' Tage Zeit'}.`:`Ausgelassen, ${need} Min haben gefehlt.`;
+  let lead=D.pre?`Aufwärmen. Es zählt ab Montag, ${dLong(D.s)}.`:st==='out'?'Diese Woche zählt für dich nicht mit.':need<=0?'Geschafft, diese Woche ist sicher.':st==='joker'?'Joker eingesetzt, die Woche zählt nicht als ausgelassen.':st==='open'?`Noch ${need} Min, ${left===1?'heute ist der letzte Tag':'noch '+left+' Tage Zeit'}.`:`Ausgelassen, ${need} Min haben gefehlt.`;
   const ms=[...D.ms].filter(m=>D.pre||m.wk[w]!=='out').sort((a,b)=>(b.id===mem.me)-(a.id===mem.me)||b.sum(w)-a.sum(w));
   const jk=!D.pre&&jokers()&&me&&(st==='open'||st==='missed'||st==='joker');
   return `<div class="top"><div class="in"><div class="bar">
@@ -334,7 +341,8 @@ function vWeek(D){
   <div class="in">
    <div class="note" id="off" ${Date.now()-okAt<12000?'hidden':''}><p>Gerade kein Abgleich mit der Gruppe. Deine Einträge sind gespeichert und werden nachgereicht.</p></div>
    ${isIOS&&!isApp()&&!mem.noHint?`<div class="note"><p>Als App ablegen: in Safari auf Teilen tippen, dann „Zum Home-Bildschirm“.</p><button class="ic" data-a="nohint" aria-label="Hinweis schließen">${I.x}</button></div>`:''}
-   ${D.over?`<div class="note"><p>Die Challenge ist vorbei. Unter Kasse steht, wer wie viel bekommt.</p></div>`:''}
+   ${D.over?`<div class="note"><p>Die Challenge ist ausgewertet. Unter Kasse steht, wer wie viel bekommt.</p></div>`:''}
+   ${!D.over&&w===D.e?`<div class="note"><p>Letzte Woche: Es zählt alles bis ${dDay(D.z)}, dann wird ausgewertet.</p></div>`:''}
    ${next&&now?`<div class="note"><p>Ab KW ${kw(next.w)} (${dLong(next.w)}) gilt: ${next.g} Min pro Woche, ${eur(next.f)} bei Auslassen.</p></div>`:''}
    <section class="sec"><h2>${now?'Stand der Gruppe':'So lief die Woche'}</h2><ul class="rows">${ms.map(m=>{
      const n=m.sum(w),q=m.wk[w],L=m.by[w]||[],o=opened['w'+m.id]??m.id===mem.me;
@@ -354,7 +362,7 @@ function vRank(D){
    ${D.gone.length?`<section class="sec"><h2>Nicht mehr dabei</h2><p>${esc(D.gone.map(m=>m.n).join(', '))}</p></section>`:''}</div>`}
 function vCash(D){
   const op=D.pot-D.paid,me=D.me,L=pool(),mine=me?[...me.fines].reverse():[],
-   payout=`<section class="sec"><h2>${D.over?'Auszahlung':'Auszahlung nach jetzigem Stand'}</h2>${D.pot&&D.win.length?`<ul class="rows">${D.win.map(m=>`<li><div class="row"><span class="pl num">${m.rank}</span><span class="n">${nm(m)}<small>${times(m.missed)} ausgelassen</small></span><b class="num">${eur(m.get)}</b></div></li>`).join('')}</ul>${D.over&&op?`<p>Erst auszahlen, wenn die offenen ${eur(op)} da sind.</p>`:''}`:`<p>Der Topf wird am ${dLong(add(D.e,6))} ${add(D.e,6).slice(0,4)} auf die ${winners()===1?'beste Person':'besten '+winners()} aufgeteilt.</p>`}</section>`;
+   payout=`<section class="sec"><h2>${D.over?'Auszahlung':'Auszahlung nach jetzigem Stand'}</h2>${D.pot&&D.win.length?`<ul class="rows">${D.win.map(m=>`<li><div class="row"><span class="pl num">${m.rank}</span><span class="n">${nm(m)}<small>${pc(m.pct)} vom Topf, ${times(m.missed)} ausgelassen</small></span><b class="num">${eur(m.get)}</b></div></li>`).join('')}</ul>${D.over&&op?`<p>Erst auszahlen, wenn die offenen ${eur(op)} da sind.</p>`:''}`:`<ul class="rows">${split().map((x,i)=>x?`<li><div class="row"><span class="n">${i+1}. Platz</span><b class="num">${x} %</b></div></li>`:'').join('')}</ul>`}<p>${D.over?`Ausgewertet am ${dLong(D.z)}. Der Pool läuft noch bis ${dLong(poolEnd())}.`:`Ausgewertet wird am ${dDay(D.z)} ${D.z.slice(0,4)}. Einzahlen geht bis ${dLong(poolEnd())}.`}</p></section>`;
   return `<div class="top"><div class="in"><div class="bar"><h1>Kasse</h1><button class="ic" data-a="set" aria-label="Einstellungen">${I.gear}</button></div>
    <p class="pot num">${eur(D.pot)}</p><div class="meter"><i style="width:${D.pot?100*D.paid/D.pot:0}%"></i></div>
    <p class="lead">${D.pot?`${eur(D.paid)} überwiesen, ${eur(op)} noch offen`:'Noch hat niemand eine Woche ausgelassen.'}</p>
@@ -373,11 +381,10 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
 
 /* ---------- Start und Beitritt ---------- */
 const nextStart=()=>{const t=today();return t===mon(t)?t:add(mon(t),7)};
-const lastWeek=s=>{const y=+add(s,3).slice(0,4);return add(mon(y+1+'-01-04'),-7)};
 function drawStart(app){
   app.className='start';
   const n=$('fn')&&$('fn').value,foc=document.activeElement===$('fn')&&n!=null;
-  if(!mem.code){app.innerHTML=`<div class="top"><div class="in"><h1>Jede Woche Sport, sonst zahlst du ein.</h1><p class="lead">30 Minuten pro Woche. Wer auslässt, zahlt 5 € in den Topf. Am Jahresende bekommen ihn die besten drei.</p></div></div>
+  if(!mem.code){app.innerHTML=`<div class="top"><div class="in"><h1>Jede Woche Sport, sonst zahlst du ein.</h1><p class="lead">30 Minuten pro Woche. Wer auslässt, zahlt 5 € in den Topf. Am ${dLong(defZ(nextStart()))} wird ausgewertet, dann geht er an die besten drei.</p></div></div>
     <form class="in form" data-f="new"><label>Dein Name<input id="fn" maxlength="24" autocomplete="given-name" required></label><label>Name der Gruppe<input id="fg" maxlength="40" value="Sport-Challenge" required></label><label>Erste Woche<input id="fs" type="date" value="${nextStart()}" required><small>Gezählt wird immer von Montag bis Sonntag. Ziel und Betrag kannst du später ändern.</small></label><button class="btn">Challenge starten</button><button type="button" class="btn two" data-a="paste">Ich habe einen Einladungslink</button></form>`;return}
   const ms=members(),ok=!!S.g.s,h=hashM&&ms.find(m=>m.id===hashM);
   if(h&&isApp()){mem.me=h.id;save();return draw()}
@@ -401,17 +408,17 @@ dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
 dlg.addEventListener('submit',e=>e.preventDefault());
 let tt;function toast(t){const o=$('toast');o.textContent=t;o.hidden=false;clearTimeout(tt);tt=setTimeout(()=>o.hidden=true,2600)}
 const stepper=(k,v,u,lab)=>`<div class="step" role="group" aria-label="${lab}"><button type="button" data-a="st" data-k="${k}" data-v="-1" aria-label="weniger">−</button><output id="o-${k}" class="num">${v} <small>${u}</small></output><button type="button" data-a="st" data-k="${k}" data-v="1" aria-label="mehr">+</button></div>`;
-const STEP={m:[5,5,600,'Min'],g:[5,5,600,'Min'],f:[1,0,100,'€'],w:[1,1,20,''],j:[1,0,12,'']};
+const STEP={m:[5,5,600,'Min'],g:[5,5,600,'Min'],f:[1,0,100,'€'],p0:[5,0,100,'%'],p1:[5,0,100,'%'],p2:[5,0,100,'%'],j:[1,0,12,'']};
 const chips=(k,a,f)=>`<div class="chips">${a.map(x=>`<button type="button" data-a="ch" data-k="${k}" data-v="${esc(x)}" aria-pressed="${String(F[k])===String(x)}">${f?f(x):esc(x)}</button>`).join('')}</div>`;
 function sLog(x){
-  const t=today(),d=x?x.d:week&&week<mon(t)?add(week,6):t,last=sessions(mem.me).slice(-1)[0];
+  const t=today(),d0=x?x.d:week&&week<mon(t)?add(week,6):t,d=d0>due()?due():d0,last=sessions(mem.me).slice(-1)[0];
   F={k:x&&x.k,m:x?x.m:nint(Math.min(rule(mon(d)).g,60),30,5,600),a:x?x.a:last?last.a:'Gym',old:x};
   const own=[...new Set([...sessions(mem.me).map(s=>s.a).reverse(),...SPORT])].slice(0,9);
-  sheet(x?'Eintrag ändern':'Sport eintragen',`${stepper('m',F.m,'Min','Dauer')}${chips('m',[15,30,45,60,90],v=>v+' Min')}<div class="f">Sportart${chips('a',own)}<input id="fa" maxlength="30" placeholder="Andere Sportart" aria-label="Andere Sportart" value="${own.includes(F.a)?'':esc(F.a)}"></div><label>Tag<input id="fd" type="date" value="${d}" max="${t}"></label><p class="err" id="er" hidden></p><button type="button" class="btn" data-a="savelog">${x?'Änderung speichern':'Eintragen'}</button>${x?'<button type="button" class="btn warn" data-a="dellog">Eintrag löschen</button>':''}`)}
+  sheet(x?'Eintrag ändern':'Sport eintragen',`${stepper('m',F.m,'Min','Dauer')}${chips('m',[15,30,45,60,90],v=>v+' Min')}<div class="f">Sportart${chips('a',own)}<input id="fa" maxlength="30" placeholder="Andere Sportart" aria-label="Andere Sportart" value="${own.includes(F.a)?'':esc(F.a)}"></div><label>Tag<input id="fd" type="date" value="${d}" max="${t<due()?t:due()}"></label><p class="err" id="er" hidden></p><button type="button" class="btn" data-a="savelog">${x?'Änderung speichern':'Eintragen'}</button>${x?'<button type="button" class="btn warn" data-a="dellog">Eintrag löschen</button>':''}`)}
 function sSet(){
   const D=calc(),r=rule(D.pre?D.s:D.cur),row=(a,t,v,x='')=>`<li><button type="button" class="row" data-a="${a}" ${x}><span class="n">${t}</span><span class="r">${v}</span></button></li>`;
   sheet('Einstellungen',`<button type="button" class="btn" data-a="invite">Freunde einladen</button>
-  <div class="f">Regeln für alle<ul class="set">${row('rule','Wochenziel',r.g+' Min')}${row('rule','Betrag bei Auslassen',eur(r.f))}${row('share','Topf geht an',winners()===1?'die beste Person':'die besten '+winners())}${row('share','Joker pro Person',jokers()||'aus')}${row('period','Zeitraum',`${fmt(D.s,{day:'numeric',month:'numeric',year:'numeric'})} bis ${fmt(add(D.e,6),{day:'numeric',month:'numeric',year:'numeric'})}`)}${row('pool','PayPal-Pool',pool()?'verlinkt':'fehlt noch')}${row('gname','Name der Gruppe',esc(G('n','Sport-Challenge')))}</ul></div>
+  <div class="f">Regeln für alle<ul class="set">${row('rule','Wochenziel',r.g+' Min')}${row('rule','Betrag bei Auslassen',eur(r.f))}${row('share','Aufteilung Platz 1 / 2 / 3',splitText())}${row('share','Joker pro Person',jokers()||'aus')}${row('period','Zeitraum',`${fmt(D.s,{day:'numeric',month:'numeric',year:'numeric'})} bis ${fmt(D.z,{day:'numeric',month:'numeric',year:'numeric'})}`)}${row('pool','PayPal-Pool',pool()?'verlinkt':'fehlt noch')}${row('gname','Name der Gruppe',esc(G('n','Sport-Challenge')))}</ul></div>
   <div class="f">Teilnehmer<ul class="set">${D.ms.map(m=>`<li><button type="button" class="row" data-a="mem" data-v="${m.id}"><i class="dot" style="background:${m.c}"></i><span class="n">${nm(m)}</span><span class="r">${m.x?'raus ab KW '+kw(m.x):'dabei'}</span></button></li>`).join('')}</ul></div>
   <div class="f">Darstellung<div class="chips">${[['','Automatisch'],['light','Hell'],['dark','Dunkel']].map(([v,t])=>`<button type="button" data-a="theme" data-v="${v}" aria-pressed="${(mem.theme||'')===v}">${t}</button>`).join('')}</div></div>
   <div class="f">Daten<ul class="set"><li><div class="row"><span class="n">Abgleich</span><span class="r" id="sync">${syncText()}</span></div></li>${row('export','Sicherung speichern','')}${row('import','Sicherung einlesen','')}</ul><small>Alles liegt auf jedem Handy der Gruppe und wird verschlüsselt abgeglichen. Den Einladungslink nur an Freunde geben: Wer ihn hat, kann mitmachen und Regeln ändern.</small></div>
@@ -424,8 +431,8 @@ function sRule(){
   <label>Gilt ab<select id="fw">${op.map(w=>`<option value="${w}" ${w===def?'selected':''}>${w===D.cur?'dieser Woche':'KW '+kw(w)+', '+dLong(w)}</option>`).join('')}</select><small>Vergangene Wochen behalten ihre alte Regel. Die Änderung gilt für die ganze Gruppe.</small></label>
   <button type="button" class="btn" data-a="saverule">Regeln speichern</button>
   <div class="f">Verlauf<ul class="set">${rules().map((x,i,a)=>{const m=D.ms.find(y=>y.id===x.b);return `<li><div class="row"><span class="n">${x.g} Min, ${eur(x.f)}<small>ab KW ${kw(x.w)}, ${dLong(x.w)}${m?', von '+esc(m.n):''}</small></span>${x.w>D.cur&&i?`<button type="button" class="txt" data-a="delrule" data-v="${x.w}">Entfernen</button>`:''}</div></li>`}).join('')}</ul></div>`,sSet)}
-function sShare(){F={w:winners(),j:jokers()};sheet('Topf und Joker',`<div class="f">Auf wie viele Beste wird der Topf aufgeteilt?${stepper('w',F.w,'','Anzahl')}</div><div class="f">Joker pro Person${stepper('j',F.j,'','Joker')}<small>Für Krankheit oder Urlaub: Eine Woche mit Joker zählt nicht als ausgelassen und kostet nichts. Mit 0 gibt es keine Joker.</small></div><button type="button" class="btn" data-a="saveshare">Speichern</button>`,sSet)}
-function sPeriod(){const D=calc();sheet('Zeitraum',`<label>Erste Woche<input id="p1" type="date" value="${D.s}"></label><label>Letzte Woche<input id="p2" type="date" value="${add(D.e,6)}"><small>Gezählt werden ganze Wochen von Montag bis Sonntag.</small></label><p class="err" id="er" hidden></p><button type="button" class="btn" data-a="saveperiod">Speichern</button>`,sSet)}
+function sShare(){const q=split();F={p0:q[0],p1:q[1],p2:q[2],j:jokers()};sheet('Topf und Joker',`${[0,1,2].map(i=>`<div class="f">${i+1}. Platz${stepper('p'+i,F['p'+i],'%','Anteil für Platz '+(i+1))}</div>`).join('')}<div class="f">Joker pro Person${stepper('j',F.j,'','Joker')}<small>Für Krankheit oder Urlaub: Eine Woche mit Joker zählt nicht als ausgelassen und kostet nichts. Mit 0 gibt es keine Joker.</small></div><p class="err" id="er" hidden></p><button type="button" class="btn" data-a="saveshare">Speichern</button>`,sSet)}
+function sPeriod(){const D=calc();sheet('Zeitraum',`<label>Erste Woche<input id="p1" type="date" value="${D.s}"></label><label>Auswertung am<input id="p2" type="date" value="${D.z}"><small>Das ist der letzte Tag, der zählt.</small></label><label>PayPal-Pool offen bis<input id="p3" type="date" value="${poolEnd()}"></label><p class="err" id="er" hidden></p><button type="button" class="btn" data-a="saveperiod">Speichern</button>`,sSet)}
 function sPool(b){sheet('PayPal-Pool',`<label>Link zum Pool<input id="pl" type="url" inputmode="url" placeholder="https://www.paypal.com/pools/…" value="${esc(G('l',''))}"><small>In PayPal den Pool öffnen, auf Teilen tippen und den Link hier einfügen. Danach kommt jeder mit einem Tipp hin.</small></label><p class="err" id="er" hidden></p><button type="button" class="btn" data-a="savepool">Link speichern</button>`,b)}
 function sMem(id){const m=members().find(x=>x.id===id);if(!m)return;F={id,c:nint(m.ci,0,0,99)%COL.length};
   sheet(nm(m),`<label>Name<input id="mn" maxlength="24" value="${esc(m.n)}"></label><div class="f">Farbe<div class="chips">${COL.map((c,i)=>`<button type="button" class="c" style="background:${c}" data-a="ch" data-k="c" data-v="${i}" aria-pressed="${F.c===i}" aria-label="Farbe ${i+1}"></button>`).join('')}</div></div><label>Dabei ab<input id="mf" type="date" value="${m.f}"><small>Wochen davor zählen nicht.</small></label><button type="button" class="btn" data-a="savemem">Speichern</button><button type="button" class="btn warn" data-a="${m.x?'memin':'memout'}">${m.x?'Wieder mitmachen lassen':'Aus der Challenge nehmen'}</button><p class="hint">${m.x?'':'Ab dieser Woche zählt nichts mehr. Was schon in den Topf gehört, bleibt drin.'}</p>`,sSet)}
@@ -442,7 +449,7 @@ const A={
   edit(v){const x=sessions(mem.me).find(s=>s.k===v);if(x)sLog(x)},
   st(v,el){const k=el.dataset.k,[s,lo,hi,u]=STEP[k];F[k]=Math.min(hi,Math.max(lo,(v>0?Math.floor(F[k]/s)+1:Math.ceil(F[k]/s)-1)*s));$('o-'+k).innerHTML=`${F[k]} <small>${u}</small>`;press(k)},
   ch(v,el){const k=el.dataset.k;F[k]=k==='a'?v:+v;if(k==='a')$('fa').value='';const o=$('o-'+k);if(o)o.innerHTML=`${F[k]} <small>${STEP[k][3]}</small>`;press(k)},
-  savelog(){const d=$('fd').value,a=$('fa').value.trim()||F.a;if(!isDay(d))return fail('Wähle einen Tag aus.');if(d>today())return fail('Der Tag liegt in der Zukunft. Wähle heute oder früher.');
+  savelog(){const d=$('fd').value,a=$('fa').value.trim()||F.a;if(!isDay(d))return fail('Wähle einen Tag aus.');if(d>today())return fail('Der Tag liegt in der Zukunft. Wähle heute oder früher.');if(d>due())return fail(`Die Challenge ging bis ${dLong(due())}. Wähle einen Tag davor.`);
     const w=mon(d),g=rule(w).g,sum=()=>sessions(mem.me).filter(s=>mon(s.d)===w).reduce((n,s)=>n+s.m,0),was=sum(),k=F.k||'s:'+rid(6),old=F.k&&S.m[mem.me][k][1];
     put(mem.me,k,{d,m:F.m,a,c:old&&old.d===d&&old.m===F.m?old.c:Date.now()});dlg.close();const D=calc();week=w>D.cur||(w<D.s&&!(D.pre&&w===D.cur))?null:w;tab='woche';draw();
     toast(was<g&&sum()>=g?'Geschafft! Die Woche ist sicher.':`${F.m} Min ${old?'gespeichert':'eingetragen'}`)},
@@ -451,9 +458,9 @@ const A={
   joker(){const on=flag(mem.me,'j:'+week);if(!on&&calc().me.jok>=jokers())return;put(mem.me,'j:'+week,on?0:1);draw();toast(on?'Joker zurückgenommen':'Joker eingesetzt')},
   saverule(){const w=$('fw').value;put('g','r:'+w,{g:F.g,f:Math.round(F.f*100),b:mem.me});draw();sSet();toast(`Ab KW ${kw(w)}: ${F.g} Min, ${eur(Math.round(F.f*100))}`)},
   delrule(v){put('g','r:'+v,null);draw();sRule();toast('Regel entfernt')},
-  saveshare(){const {w,j}=F;put('g','w',w);put('g','j',j);draw();sSet();toast('Gespeichert')},
-  saveperiod(){const a=$('p1').value,b=$('p2').value;if(!isDay(a)||!isDay(b))return fail('Wähle beide Tage aus.');if(mon(b)<mon(a))return fail('Die letzte Woche liegt vor der ersten.');if((U(b)-U(a))/DAY>1100)return fail('Höchstens drei Jahre sind möglich.');
-    const os=start();for(const m of members())if(m.f===os&&!m.x)put(m.id,'i',{...m.raw,f:mon(a)});put('g','s',mon(a));put('g','e',mon(b));draw();sSet();toast('Zeitraum gespeichert')},
+  saveshare(){const q=[F.p0,F.p1,F.p2],n=q[0]+q[1]+q[2];if(n!==100)return fail(`Zusammen sind das ${n} %. Es müssen genau 100 % sein.`);put('g','q',q);put('g','j',F.j);draw();sSet();toast('Gespeichert')},
+  saveperiod(){const a=$('p1').value,b=$('p2').value;if(!isDay(a)||!isDay(b))return fail('Wähle beide Tage aus.');if(b<=mon(a))return fail('Die Auswertung liegt vor der ersten Woche.');if((U(b)-U(a))/DAY>1100)return fail('Höchstens drei Jahre sind möglich.');
+    const os=start();for(const m of members())if(m.f===os&&!m.x)put(m.id,'i',{...m.raw,f:mon(a)});put('g','s',mon(a));put('g','z',b);const y=$('p3').value;if(isDay(y))put('g','y',y);draw();sSet();toast('Zeitraum gespeichert')},
   savepool(){let v=$('pl').value.trim();if(v&&!/^https?:\/\//.test(v))v='https://'+v;const o=S.g.l;if(v){try{const u=new URL(v);if(!/(^|\.)paypal\.(com|me)$/.test(u.hostname))throw 0;u.protocol='https:';v=u.href}catch(e){return fail('Das ist kein PayPal-Link. Er muss mit paypal.com oder paypal.me beginnen.')}}put('g','l',v||null);draw();shut();toast(v?'PayPal-Pool verlinkt':'Link entfernt')},
   gname(){sheet('Name der Gruppe',`<label>Name<input id="gn" maxlength="40" value="${esc(G('n','Sport-Challenge'))}"></label><button type="button" class="btn" data-a="savegn">Speichern</button>`,sSet)},
   savegn(){const v=$('gn').value.trim();if(v)put('g','n',v);sSet()},
@@ -477,7 +484,7 @@ function press(k){document.querySelectorAll(`#dlg [data-a=ch][data-k=${k}]`).for
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a](b.dataset.v,b)});
 $('app').addEventListener('submit',e=>{e.preventDefault();const n=$('fn').value.trim();if(!n)return;
   if(e.target.dataset.f==='new'){const s=mon($('fs').value||nextStart());mem.code=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');S={g:{},m:{}};
-    put('g','n',$('fg').value.trim()||'Sport-Challenge');put('g','s',s);put('g','e',lastWeek(s));put('g','w',3);enter(n);put('g','r:'+s,{g:30,f:500,b:mem.me});connect();draw()}
+    put('g','n',$('fg').value.trim()||'Sport-Challenge');put('g','s',s);put('g','z',defZ(s));put('g','q',[65,25,10]);enter(n);put('g','r:'+s,{g:30,f:500,b:mem.me});connect();draw()}
   else enter(n);scrollTo(0,0)});
 let day=today();setInterval(()=>{if(day!==today()){day=today();week=null;draw()}},30000);
 
