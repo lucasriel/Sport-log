@@ -282,9 +282,11 @@ function check(l,id,now){
     l.due[id]=0;l.c.pub(topic+'/'+id,cat(iv,d),()=>{l.known[id]=c;stat();check(l,id)})},now?60:300+Math.random()*900)}
 const push=id=>{links.forEach(l=>check(l,id,true));stat()};
 const synced=()=>{const a=['g',...Object.keys(S.m)].filter(i=>Object.keys(shard(i)).length);return links.some(l=>l.ready&&a.every(i=>l.known[i]===canon(shard(i))))};
-function stat(){const el=$('sync');if(el)el.textContent=syncText()}
+let okAt=Date.now();
+function stat(){if(!mem.code||synced())okAt=Date.now();const el=$('sync'),o=$('off');if(el)el.textContent=syncText();if(o)o.hidden=Date.now()-okAt<12000}
+setInterval(stat,3000);
 const syncText=()=>synced()?'Alles abgeglichen':links.some(l=>l.on)?'Gleicht ab …':'Offline, wird nachgereicht';
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){links.forEach(l=>l.c.wake());draw()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){okAt=Date.now();links.forEach(l=>l.c.wake());draw()}});
 addEventListener('online',()=>links.forEach(l=>l.c.wake()));
 addEventListener('storage',e=>{if(e.key!=='sportlog'||!e.newValue)return;try{const o=JSON.parse(e.newValue);if(o.code!==mem.code||o.me!==mem.me)return location.reload();merge('g',o.S.g);for(const i in o.S.m)merge(i,o.S.m[i]);draw()}catch(x){}});
 
@@ -330,6 +332,7 @@ function vWeek(D){
    ${track(D,w)}<p class="lead">${lead}</p>
    <button class="btn" data-a="log">Sport eintragen</button></div></div>
   <div class="in">
+   <div class="note" id="off" ${Date.now()-okAt<12000?'hidden':''}><p>Gerade kein Abgleich mit der Gruppe. Deine Einträge sind gespeichert und werden nachgereicht.</p></div>
    ${isIOS&&!isApp()&&!mem.noHint?`<div class="note"><p>Als App ablegen: in Safari auf Teilen tippen, dann „Zum Home-Bildschirm“.</p><button class="ic" data-a="nohint" aria-label="Hinweis schließen">${I.x}</button></div>`:''}
    ${D.over?`<div class="note"><p>Die Challenge ist vorbei. Unter Kasse steht, wer wie viel bekommt.</p></div>`:''}
    ${next&&now?`<div class="note"><p>Ab KW ${kw(next.w)} (${dLong(next.w)}) gilt: ${next.g} Min pro Woche, ${eur(next.f)} bei Auslassen.</p></div>`:''}
