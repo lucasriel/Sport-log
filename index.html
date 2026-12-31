@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Sport-Log</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Wochenziel, Rangliste und Kasse für die Sport-Challenge mit Freunden.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sport-Log">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#164b94">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Archivo;src:url(archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+:root{
+  --field:#164b94;--lane:#2b72cc;--line:#ffffff;--baton:#ffd338;--on-baton:#1b1a05;
+  --bg:#edf2f6;--card:#ffffff;--ink:#0f2237;--soft:#51667c;--rule:#d3dde6;--fill:#e1e9f0;
+  --ok:#13804a;--miss:#c9301f;--link:#164b94;color-scheme:light}
+:root[data-t=dark]{--field:#10386f;--lane:#2360ae;--bg:#0a1522;--card:#13222f;--ink:#e9f0f6;--soft:#9db0c2;--rule:#263a4c;--fill:#1d3042;--ok:#4fcf8d;--miss:#ff7a68;--link:#8dbcf7;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;height:100%}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:450 17px/1.4 Archivo,system-ui,sans-serif;touch-action:manipulation}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;text-align:inherit}
+a{color:var(--link)}
+h1,h2,p,ul{margin:0}ul{padding:0;list-style:none}
+:focus-visible{outline:3px solid var(--baton);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+
+/* Kopf: die blaue Bahn läuft über die volle Breite */
+.top{background:var(--field);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 0 20px}
+.in{width:100%;max-width:540px;margin:0 auto;padding-left:18px;padding-right:18px}
+.bar{display:flex;align-items:center;gap:4px;min-height:44px}
+.bar h1{flex:1;font-size:22px;font-weight:750;font-stretch:112%;line-height:1.15;overflow-wrap:anywhere}
+.bar small{display:block;font-size:14px;font-weight:450;font-stretch:100%;opacity:.88}
+.ic{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;flex:none}
+.ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ic:disabled{opacity:.3}
+.bar .ic:first-child{margin-left:-12px}.bar .ic:last-child{margin-right:-10px}
+.track{display:block;width:100%;height:auto;margin-top:6px}
+.track text{fill:#fff;text-anchor:middle;font-family:Archivo,system-ui,sans-serif}
+.track .big{font-size:50px;font-weight:800;font-stretch:118%}
+.track .sub{font-size:14.5px;font-weight:500}
+.lead{font-size:16px;opacity:.94;margin-top:4px}
+.pot{font-size:64px;line-height:1.05;font-weight:800;font-stretch:118%;margin:6px 0 10px}
+.meter{height:12px;border-radius:6px;background:var(--lane);overflow:hidden;margin-bottom:8px}
+.meter i{display:block;height:100%;background:var(--baton)}
+
+main{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+.btn{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;min-height:54px;padding:10px 18px;border-radius:14px;background:var(--baton);color:var(--on-baton);font-weight:700;font-size:18px;text-decoration:none}
+.btn.two{background:var(--fill);color:var(--ink)}
+.btn.warn{background:none;color:var(--miss);box-shadow:inset 0 0 0 1.5px currentColor}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:active{transform:scale(.985)}
+.txt{color:var(--link);font-weight:600;min-height:44px;display:inline-flex;align-items:center}
+.top .btn{margin-top:14px}
+.sec{margin-top:26px}
+.sec>h2{font-size:19px;font-weight:700;margin-bottom:4px}
+.sec>p{color:var(--soft);font-size:15.5px}
+.note{margin-top:16px;padding:12px 14px;border-radius:12px;background:var(--card);font-size:15.5px;display:flex;gap:10px;align-items:center}
+.note p{flex:1}.note .ic{margin:-8px -8px -8px 0;color:var(--soft)}
+
+/* Zeilen */
+.rows>li{border-bottom:1px solid var(--rule)}
+.rows>li:last-child{border:0}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:9px 0}
+.dot{width:14px;height:14px;border-radius:50%;flex:none;box-shadow:0 0 0 1.5px var(--ink)}
+.row .n{flex:1;font-weight:620;overflow-wrap:anywhere}
+.row .n small,.row .r small{display:block;font-size:14.5px;font-weight:450;color:var(--soft)}
+.row .r{text-align:right;flex:none}
+.row .r b{font-weight:700}
+.okc{color:var(--ok)}.missc{color:var(--miss)}
+.sub{padding:0 0 10px 26px;display:grid;gap:2px}
+.sub button,.sub div{display:flex;gap:10px;width:100%;font-size:15.5px;color:var(--soft);min-height:36px;align-items:center}
+.sub button{color:var(--ink)}
+.sub span:first-child{flex:1}
+.sub u{color:var(--link);text-decoration:none;font-weight:600}
+
+/* Rangliste: eine Säule pro Woche */
+.rank{padding:14px 0 12px}
+.rank .row{min-height:0;padding:0 0 8px}
+.pl{width:30px;font-size:26px;font-weight:800;font-stretch:112%;flex:none;line-height:1}
+.yr{display:flex;align-items:flex-end;gap:1.5px;height:24px;padding-left:0}
+.yr i{flex:1;height:5px;border-radius:1px;background:var(--rule)}
+.yr .done{height:24px;background:var(--ok)}
+.yr .missed{height:12px;background:var(--miss)}
+.yr .joker{height:24px;background:none;box-shadow:inset 0 0 0 1px var(--soft)}
+.yr .open{height:24px;background:linear-gradient(to top,var(--soft) var(--p),var(--rule) var(--p))}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--soft);margin-top:8px}
+.key span{display:inline-flex;align-items:flex-end;gap:6px;line-height:1.3}
+.key i{width:6px;border-radius:1px;margin-bottom:3px}
+
+/* Kasse */
+.chk{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;padding:8px 0}
+.box{width:30px;height:30px;border-radius:9px;box-shadow:inset 0 0 0 2px var(--soft);display:grid;place-items:center;flex:none}
+.box svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;opacity:0}
+[aria-checked=true] .box{background:var(--ok);box-shadow:none}
+[aria-checked=true] .box svg{opacity:1;stroke:var(--bg)}
+.chk span{flex:1}.chk small{display:block;color:var(--soft);font-size:14.5px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 12px 26px}
+.tags span{font-size:14px;padding:3px 9px;border-radius:7px;background:var(--fill)}
+.tags .o{color:var(--miss);font-weight:600}.tags .p{color:var(--ok);font-weight:600}
+
+/* Navigation */
+nav{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--rule);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav div{display:flex;max-width:540px;margin:0 auto}
+nav button{flex:1;min-height:60px;display:grid;place-items:center;align-content:center;gap:2px;font-size:13.5px;font-weight:600;color:var(--soft)}
+nav svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav [aria-current]{color:var(--link)}
+
+/* Blätter von unten */
+dialog{border:0;padding:0;color:var(--ink);background:var(--bg);width:100%;max-width:540px;max-height:calc(100dvh - env(safe-area-inset-top) - 24px);margin:auto auto 0;border-radius:22px 22px 0 0;overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:rgba(6,16,28,.55)}
+dialog[open]{animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+.sh{padding:8px 18px calc(22px + env(safe-area-inset-bottom));display:grid;gap:16px}
+.sh header{display:flex;align-items:center;min-height:52px;position:sticky;top:0;background:var(--bg);z-index:2;margin:0 -18px;padding:0 18px}
+.sh header h2{flex:1;font-size:21px;font-weight:750;font-stretch:108%}
+.sh header .ic{margin-right:-10px}.sh header .bk{margin:0 2px 0 -12px}
+label,.f{display:grid;gap:6px;font-size:15.5px;font-weight:600}
+label small,.f small{font-weight:450;color:var(--soft);font-size:14.5px}
+input,select{height:50px;width:100%;border:1.5px solid var(--rule);border-radius:12px;background:var(--card);padding:0 13px;font-size:17px;font-weight:450;-webkit-appearance:none;appearance:none}
+select{padding-right:40px;background-image:linear-gradient(45deg,transparent 50%,var(--soft) 50%),linear-gradient(-45deg,transparent 50%,var(--soft) 50%);background-size:7px 7px;background-position:calc(100% - 23px) 21px,calc(100% - 16px) 21px;background-repeat:no-repeat}
+.step{display:grid;grid-template-columns:58px 1fr 58px;align-items:center;background:var(--card);border:1.5px solid var(--rule);border-radius:16px}
+.step button{height:66px;font-size:30px;text-align:center;font-weight:500;color:var(--link)}
+.step output{text-align:center;font-size:34px;font-weight:800;font-stretch:115%;line-height:1}
+.step output small{font-size:16px;font-weight:500;font-stretch:100%;color:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px;padding:6px 14px;border-radius:11px;background:var(--fill);font-weight:600;font-size:16px}
+.chips [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chips .c{width:44px;padding:0;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.chips .c[aria-pressed=true]{outline:3px solid var(--link);outline-offset:2px}
+.set{background:var(--card);border-radius:14px;padding:0 14px}
+.set li{border-bottom:1px solid var(--rule)}.set li:last-child{border:0}
+.set .row{min-height:54px}
+.set .row .r{color:var(--soft);max-width:58%;overflow-wrap:anywhere}
+.err{color:var(--miss);font-size:15px;font-weight:600}
+.hint{color:var(--soft);font-size:15px}
+#toast{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:12px;font-weight:600;font-size:16px;z-index:9;width:max-content;max-width:calc(100% - 36px);text-align:center}
+.start .top{padding-bottom:26px}
+.start h1{font-size:38px;line-height:1.04;font-weight:800;font-stretch:112%;margin:12px 0 10px;text-wrap:balance}
+.form{display:grid;gap:16px;padding-top:22px;padding-bottom:40px}
+@media (prefers-reduced-motion:reduce){dialog[open]{animation:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<dialog id="dlg" aria-labelledby="dt"></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+'use strict';
+/* ---------- Kleinkram ---------- */
+const $=i=>document.getElementById(i),esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const DAY=864e5,two=n=>String(n).padStart(2,'0'),U=s=>Date.parse(s+'T00:00:00Z');
+const local=d=>`${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}`,today=()=>local(new Date());
+const add=(s,n)=>new Date(U(s)+n*DAY).toISOString().slice(0,10),mon=s=>add(s,-((new Date(U(s)).getUTCDay()+6)%7));
+const kw=s=>{const t=add(mon(s),3);return 1+Math.floor((U(t)-U(t.slice(0,4)+'-01-01'))/DAY/7)};
+const isDay=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&!isNaN(U(s));
+const fmt=(s,o)=>new Intl.DateTimeFormat('de-DE',{timeZone:'UTC',...o}).format(U(s));
+const dShort=s=>fmt(s,{weekday:'short',day:'numeric',month:'numeric'}),dLong=s=>fmt(s,{day:'numeric',month:'long'});
+const span=w=>{const e=add(w,6);return w.slice(5,7)===e.slice(5,7)?`${+w.slice(8)}. bis ${dLong(e)}`:`${dLong(w)} bis ${dLong(e)}`};
+const eur=c=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',minimumFractionDigits:c%100?2:0,maximumFractionDigits:2}).format(c/100);
+const nint=(v,d,lo,hi)=>{v=Math.round(Number(v));return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d};
+const rid=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>'abcdefghijklmnopqrstuvwxyz234567'[b&31]).join('');
+const COL=['#ffd338','#ff5c43','#7be39f','#ffffff','#ff9bd0','#ff9a2e','#c9b3ff','#7fe5f2','#c8ef4a','#e0b48a','#101820','#a9b7c4'];
+const SPORT=['Gym','Laufen','Rad','Padel','Fußball','Schwimmen','Wandern','Ski'];
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const I={gear:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>',
+ l:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',r:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
+ x:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',ok:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+ woche:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="6.5"/><rect x="7" y="10" width="10" height="4" rx="2"/></svg>',
+ rang:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20v-7h6v7M9 20V6h6v14M15 20v-9h6v9M2 20h20"/></svg>',
+ kasse:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.6a4.5 4.5 0 100 6.8M7.5 11h5M7.5 13.4h5"/></svg>'};
+
+/* ---------- Daten: jeder Wert trägt seinen Zeitstempel, der neueste gewinnt ---------- */
+let mem={};try{mem=JSON.parse(localStorage.sportlog||'{}')||{}}catch(e){}
+let S=mem.S||{g:{},m:{}},tab='woche',week=null,opened={},hashM=null;
+const save=()=>{mem.S=S;try{localStorage.sportlog=JSON.stringify(mem)}catch(e){}};
+const shard=(id,mk)=>id==='g'?S.g:S.m[id]||(mk?S.m[id]={}:undefined);
+function put(id,k,v){const o=shard(id,true),c=o[k];o[k]=[Math.max(Date.now(),c?c[0]+1:0),v];save();push(id)}
+function merge(id,inc){
+  const o=shard(id,true);let ch=false;
+  for(const k in inc){const r=inc[k],c=o[k];if(!Array.isArray(r)||typeof r[0]!=='number')continue;
+    if(!c||r[0]>c[0]||(r[0]===c[0]&&JSON.stringify(r[1])>JSON.stringify(c[1]))){o[k]=[r[0],r[1]??null];ch=true}}
+  return ch}
+const G=(k,d)=>S.g[k]&&S.g[k][1]!=null?S.g[k][1]:d;
+const start=()=>isDay(G('s'))?mon(G('s')):mon(today()),end=()=>{const e=isDay(G('e'))?mon(G('e')):add(start(),51*7);return e<start()?start():e};
+const rules=()=>Object.keys(S.g).filter(k=>k.startsWith('r:')&&isDay(k.slice(2))&&S.g[k][1]).map(k=>({w:k.slice(2),g:nint(S.g[k][1].g,30,5,1000),f:nint(S.g[k][1].f,500,0,100000),b:S.g[k][1].b})).sort((a,b)=>a.w<b.w?-1:1);
+const rule=w=>{const r=rules();let x=r[0]||{g:30,f:500,w:start()};for(const y of r)if(y.w<=w)x=y;return x};
+const winners=()=>nint(G('w'),3,1,20),jokers=()=>nint(G('j'),0,0,52);
+const pool=()=>{try{const u=new URL(G('l',''));return u.protocol==='https:'&&/(^|\.)paypal\.(com|me)$/.test(u.hostname)?u.href:''}catch(e){return ''}};
+const members=()=>Object.keys(S.m).filter(i=>S.m[i].i&&S.m[i].i[1]&&S.m[i].i[1].n).map(i=>{const v=S.m[i].i[1];return {id:i,n:String(v.n).slice(0,24),c:COL[nint(v.c,0,0,99)%COL.length],ci:v.c,f:isDay(v.f)?mon(v.f):start(),x:isDay(v.x)?mon(v.x):null,raw:v}}).sort((a,b)=>a.n.localeCompare(b.n,'de'));
+const sessions=id=>Object.keys(S.m[id]||{}).filter(k=>k.startsWith('s:')&&S.m[id][k][1]&&isDay(S.m[id][k][1].d)).map(k=>{const v=S.m[id][k][1];return {k,d:v.d,m:nint(v.m,0,0,1440),a:String(v.a||'Sport').slice(0,30),late:v.c&&local(new Date(v.c))>add(mon(v.d),6)}}).sort((a,b)=>a.d<b.d?-1:1);
+const flag=(id,k)=>!!(S.m[id]&&S.m[id][k]&&S.m[id][k][1]);
+function calc(){
+  const s=start(),e=end(),cur=mon(today()),ws=[];for(let w=s;w<=e;w=add(w,7))ws.push(w);
+  const ms=members().map(m=>{
+    const by={},o={...m,by,wk:{},missed:0,done:0,min:0,due:0,paid:0,jok:0,open:[],fines:[]};
+    for(const x of sessions(m.id)){const w=mon(x.d);(by[w]=by[w]||[]).push(x)}
+    o.sum=w=>(by[w]||[]).reduce((a,x)=>a+x.m,0);
+    for(const w of ws){
+      const r=rule(w),n=o.sum(w);let st;
+      if(w<m.f||(m.x&&w>=m.x)||flag(m.id,'o:'+w))st='out';
+      else if(n>=r.g)st='done';else if(flag(m.id,'j:'+w))st='joker';else if(w>cur)st='future';else if(w===cur)st='open';else st='missed';
+      if(st==='joker')o.jok++;
+      if(st!=='out')o.min+=n;
+      if(st==='done')o.done++;
+      if(st==='missed'){o.missed++;o.due+=r.f;const p=flag(m.id,'p:'+w);if(p)o.paid+=r.f;if(r.f)o.fines.push({w,f:r.f,p})}
+      o.wk[w]=st}
+    let k=0;for(const w of [...ws].reverse()){const q=o.wk[w];if(q==='done')k++;else if(q==='missed'||q==='out')break}o.run=k;
+    return o});
+  const act=ms.filter(m=>!m.x||m.x>e).sort((a,b)=>a.missed-b.missed||b.min-a.min||a.n.localeCompare(b.n,'de'));
+  const same=(a,b)=>a.missed===b.missed&&a.min===b.min;
+  act.forEach((m,i)=>m.rank=i&&same(m,act[i-1])?act[i-1].rank:i+1);
+  const pot=ms.reduce((a,m)=>a+m.due,0),paid=ms.reduce((a,m)=>a+m.paid,0),W=winners();
+  const win=act.filter((m,i)=>i<W||same(m,act[W-1])),base=win.length?Math.floor(pot/win.length):0;
+  win.forEach((m,i)=>m.get=base+(i<pot-base*win.length?1:0));
+  return {s,e,cur,ws,ms,act,gone:ms.filter(m=>!act.includes(m)),pot,paid,win,over:cur>e,pre:cur<s,me:ms.find(m=>m.id===mem.me)}}
+
+/* ---------- Verbindung: verschlüsselt über freie Nachrichten-Server, jedes Handy hat alles ---------- */
+const BROKERS=window.TEST_BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt'];
+const enc=t=>new TextEncoder().encode(t),cat=(...a)=>{const o=new Uint8Array(a.reduce((n,x)=>n+x.length,0));let p=0;for(const x of a){o.set(x,p);p+=x.length}return o};
+function mqtt(url,ev){
+  let ws,buf=new Uint8Array(0),up=false,dead=false,pid=0,wait=1500,timer,beat,late,acks={};
+  const str=s=>{const b=enc(s);return cat([b.length>>8,b.length&255],b)};
+  const tx=(h,...b)=>{const d=cat(...b),l=[];let n=d.length;do{let x=n%128;n=n>>7;l.push(n?x|128:x)}while(n);try{ws.send(cat([h],l,d))}catch(e){}};
+  const alive=()=>{clearTimeout(late);late=0};
+  const ping=ms=>{if(!up)return;tx(0xc0);if(!late)late=setTimeout(()=>drop(),ms||9000)};
+  function drop(){alive();clearInterval(beat);const was=up;up=false;acks={};const w=ws;ws=null;if(w){w.onopen=w.onmessage=w.onclose=w.onerror=null;try{w.close()}catch(e){}}
+    if(was)ev.down();clearTimeout(timer);if(!dead){timer=setTimeout(dial,wait);wait=Math.min(wait*1.7,40000)}}
+  function dial(){
+    if(dead||ws)return;clearTimeout(timer);buf=new Uint8Array(0);
+    try{ws=new WebSocket(url,'mqtt')}catch(e){return drop()}
+    ws.binaryType='arraybuffer';late=setTimeout(drop,12000);
+    ws.onopen=()=>tx(0x10,str('MQTT'),[4,2,0,60],str('spl'+rid(14)));
+    ws.onclose=ws.onerror=drop;
+    ws.onmessage=e=>{alive();buf=cat(buf,new Uint8Array(e.data));
+      for(;;){let i=1,l=0,m=1,b;do{if(i>=buf.length)return;b=buf[i++];l+=(b&127)*m;m*=128}while(b&128);
+        if(buf.length<i+l)return;const h=buf[0],d=buf.slice(i,i+l);buf=buf.slice(i+l);got(h,d);if(!ws)return}}}
+  function got(h,d){const t=h>>4;
+    if(t===2){if(d[1])return drop();up=true;wait=1500;tx(0x82,[0,1],str(ev.topic),[1]);beat=setInterval(ping,25000)}
+    else if(t===9)ev.up();
+    else if(t===4){const k=d[0]<<8|d[1],f=acks[k];delete acks[k];if(f)f()}
+    else if(t===3){const n=d[0]<<8|d[1],tp=new TextDecoder().decode(d.slice(2,2+n));let o=2+n;if(h>>1&3){tx(0x40,d.slice(o,o+2));o+=2}ev.msg(tp,d.slice(o))}}
+  dial();
+  return {pub(tp,data,cb){if(!up)return;pid=pid%65000+2;acks[pid]=cb;tx(0x33,str(tp),[pid>>8,pid&255],data)},
+    wake(){if(up)ping(4000);else{wait=1500;if(!ws)dial()}},stop(){dead=true;drop()}}}
+
+let links=[],key=null,topic='',net=0;
+const canon=o=>JSON.stringify(Object.keys(o).sort().map(k=>[k,o[k]]));
+async function connect(){
+  links.forEach(l=>l.c.stop());links=[];if(!mem.code)return;
+  const my=++net,h=async(t,n)=>new Uint8Array(await crypto.subtle.digest('SHA-256',enc(t+mem.code))).slice(0,n);
+  const raw=await h('sportlog/key/',32),tid=[...await h('sportlog/topic/',16)].map(b=>two(b.toString(16))).join('');
+  const k2=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
+  if(my!==net)return;key=k2;topic='sportlog/1/'+tid;
+  links=BROKERS.map(u=>{
+    const l={known:{},ready:false,on:false,due:{},q:Promise.resolve()};
+    l.c=mqtt(u,{topic:topic+'/+',
+      up(){l.on=true;l.known={};l.due={};stat();clearTimeout(l.t);l.t=setTimeout(()=>{if(my!==net||!l.on)return;l.ready=true;check(l,'g');Object.keys(S.m).forEach(i=>check(l,i));stat()},2000)},
+      down(){l.on=l.ready=false;clearTimeout(l.t);stat()},
+      msg(tp,d){l.q=l.q.then(async()=>{
+        const id=tp.slice(topic.length+1);if(my!==net||!tp.startsWith(topic+'/')||!/^[a-z0-9]{1,16}$/.test(id)||!d.length)return;
+        let o=null;try{o=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:d.slice(0,12)},key,d.slice(12))))}catch(e){}
+        if(my!==net)return;
+        if(!o||typeof o!=='object'){l.known[id]='';return shard(id)&&check(l,id)}
+        l.known[id]=canon(o);
+        if(merge(id,o)){save();draw()}
+        links.forEach(x=>check(x,id));stat()}).catch(()=>{})}});
+    return l})}
+function check(l,id,now){
+  const o=shard(id);if(!l.ready||!o||!Object.keys(o).length||l.due[id]||l.known[id]===canon(o))return;
+  l.due[id]=setTimeout(async()=>{const c=canon(o);if(!l.ready||l.known[id]===c){l.due[id]=0;return}
+    const iv=crypto.getRandomValues(new Uint8Array(12)),d=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc(JSON.stringify(o))));
+    l.due[id]=0;l.c.pub(topic+'/'+id,cat(iv,d),()=>{l.known[id]=c;stat();check(l,id)})},now?60:300+Math.random()*900)}
+const push=id=>{links.forEach(l=>check(l,id,true));stat()};
+const synced=()=>{const a=['g',...Object.keys(S.m)].filter(i=>Object.keys(shard(i)).length);return links.some(l=>l.ready&&a.every(i=>l.known[i]===canon(shard(i))))};
+function stat(){const el=$('sync');if(el)el.textContent=syncText()}
+const syncText=()=>synced()?'Alles abgeglichen':links.some(l=>l.on)?'Gleicht ab …':'Offline, wird nachgereicht';
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){links.forEach(l=>l.c.wake());draw()}});
+addEventListener('online',()=>links.forEach(l=>l.c.wake()));
+addEventListener('storage',e=>{if(e.key!=='sportlog'||!e.newValue)return;try{const o=JSON.parse(e.newValue);if(o.code!==mem.code||o.me!==mem.me)return location.reload();merge('g',o.S.g);for(const i in o.S.m)merge(i,o.S.m[i]);draw()}catch(x){}});
+
+/* ---------- Bahn ---------- */
+let shown={},anim=0;
+function track(D,w){
+  const r=rule(w),ms=[...D.ms.filter(m=>D.pre||(m.wk[w]&&m.wk[w]!=='out'))].sort((a,b)=>(b.id===mem.me)-(a.id===mem.me)),n=Math.max(ms.length,1);
+  const W=360,H=214,lw=Math.min(17,64/n),fx=236,p=[];let g='';
+  const oval=q=>{const R=H/2-q,xl=H/2,xr=W-H/2;return `M${fx} ${H-q}H${xr}A${R} ${R} 0 0 0 ${xr} ${q}H${xl}A${R} ${R} 0 0 0 ${xl} ${H-q}H${fx}`};
+  const all=lw*n;
+  g+=`<path d="${oval(3+all/2)}" fill="none" stroke="var(--lane)" stroke-width="${all}"/>`;
+  ms.forEach((m,i)=>{const d=oval(3+lw*(i+.5));p.push([m.id,Math.min(1,m.sum(w)/r.g)]);
+    g+=`<path d="${d}" pathLength="1" fill="none" stroke="${m.c}" stroke-width="${lw*.62}" stroke-dasharray="0 2" data-l="${m.id}"/>`});
+  for(let i=0;i<=n;i++)g+=`<path d="${oval(3+lw*i)}" fill="none" stroke="var(--line)" stroke-width="1.3" opacity=".9"/>`;
+  g+=`<path d="M${fx} ${H-3-all}V${H-3}" stroke="var(--line)" stroke-width="4"/>`;
+  ms.forEach(m=>g+=`<circle r="${Math.max(4.5,lw*.5)}" fill="${m.c}" stroke="#0f2237" stroke-width="2" data-r="${m.id}"/>`);
+  const me=ms.find(m=>m.id===mem.me),v=me?me.sum(w):0;
+  g+=`<text x="${W/2}" y="${H/2+11}" class="big">${v}</text><text x="${W/2}" y="${H/2+31}" class="sub">von ${r.g} Min</text>`;
+  requestAnimationFrame(()=>run(p,w));
+  return `<svg class="track" viewBox="0 0 ${W} ${H}" role="img" aria-label="Du hast ${v} von ${r.g} Minuten. ${esc(ms.filter(m=>m!==me).map(m=>m.n+': '+m.sum(w)).join(', '))}">${g}</svg>`}
+function run(p,w){
+  cancelAnimationFrame(anim);const quiet=matchMedia('(prefers-reduced-motion:reduce)').matches,t0=performance.now();
+  const from=p.map(([id])=>shown[w+id]??0),go=t=>{const x=quiet?1:Math.min(1,(t-t0)/800),z=1-(1-x)**3;
+    p.forEach(([id,to],i)=>{const v=Math.max(0,from[i]+(to-from[i])*z),l=document.querySelector(`[data-l="${id}"]`),c=document.querySelector(`[data-r="${id}"]`);if(!l)return;
+      l.setAttribute('stroke-dasharray',v+' 2');const q=l.getPointAtLength(v*l.getTotalLength());c.setAttribute('cx',q.x);c.setAttribute('cy',q.y);shown[w+id]=v});
+    if(x<1)anim=requestAnimationFrame(go)};go(t0)}
+
+/* ---------- Ansichten ---------- */
+const nm=m=>esc(m.n)+(m.id===mem.me?' (du)':'');
+const times=n=>n===1?'1 Woche':n+' Wochen';
+function vWeek(D){
+  const lo=D.pre?D.cur:D.s,hi=D.over?D.e:D.cur;if(!week||week>hi||week<lo)week=hi;
+  const w=week,r=rule(w),me=D.me,now=w===D.cur,left=7-((new Date(U(today())).getUTCDay()+6)%7),st=me&&me.wk[w],need=me?r.g-me.sum(w):0;
+  const next=rules().find(x=>x.w>D.cur&&x.w>D.s&&x.w<=D.e);
+  let lead=D.pre?`Aufwärmen. Es zählt ab Montag, ${dLong(D.s)}.`:st==='out'?'Diese Woche zählt für dich nicht mit.':need<=0?'Geschafft, diese Woche ist sicher.':st==='joker'?'Joker eingesetzt, die Woche zählt nicht als ausgelassen.':now?`Noch ${need} Min, ${left===1?'heute ist der letzte Tag':'noch '+left+' Tage Zeit'}.`:`Ausgelassen, ${need} Min haben gefehlt.`;
+  const ms=[...D.ms].filter(m=>D.pre||m.wk[w]!=='out').sort((a,b)=>(b.id===mem.me)-(a.id===mem.me)||b.sum(w)-a.sum(w));
+  const jk=!D.pre&&jokers()&&me&&(st==='open'||st==='missed'||st==='joker');
+  return `<div class="top"><div class="in"><div class="bar">
+   <button class="ic" data-a="wk" data-v="-7" aria-label="Woche zurück" ${w<=lo?'disabled':''}>${I.l}</button>
+   <h1>${now?'Diese Woche':'KW '+kw(w)}<small>${now?'KW '+kw(w)+', ':''}${span(w)}</small></h1>
+   <button class="ic" data-a="wk" data-v="7" aria-label="Woche vor" ${w>=hi?'disabled':''}>${I.r}</button>
+   <button class="ic" data-a="set" aria-label="Einstellungen">${I.gear}</button></div>
+   ${track(D,w)}<p class="lead">${lead}</p>
+   <button class="btn" data-a="log">Sport eintragen</button></div></div>
+  <div class="in">
+   ${isIOS&&!isApp()&&!mem.noHint?`<div class="note"><p>Als App ablegen: in Safari auf Teilen tippen, dann „Zum Home-Bildschirm“.</p><button class="ic" data-a="nohint" aria-label="Hinweis schließen">${I.x}</button></div>`:''}
+   ${D.over?`<div class="note"><p>Die Challenge ist vorbei. Unter Kasse steht, wer wie viel bekommt.</p></div>`:''}
+   ${next&&now?`<div class="note"><p>Ab KW ${kw(next.w)} (${dLong(next.w)}) gilt: ${next.g} Min pro Woche, ${eur(next.f)} bei Auslassen.</p></div>`:''}
+   <section class="sec"><h2>${now?'Stand der Gruppe':'So lief die Woche'}</h2><ul class="rows">${ms.map(m=>{
+     const n=m.sum(w),q=m.wk[w],L=m.by[w]||[],o=opened['w'+m.id]??m.id===mem.me;
+     return `<li><button class="row" data-a="tog" data-v="w${m.id}" aria-expanded="${o}"><i class="dot" style="background:${m.c}"></i><span class="n">${nm(m)}<small>${n>=r.g?'<span class="okc">geschafft</span>':q==='joker'?'Joker':q==='missed'?'<span class="missc">ausgelassen</span>':n?'noch '+(r.g-n)+' Min':'noch nichts eingetragen'}</small></span><span class="r num"><b>${n}</b> / ${r.g} Min</span></button>
+     ${o&&L.length?`<div class="sub">${L.map(x=>{const b=`<span>${dShort(x.d)}, ${esc(x.a)}${x.late?', nachgetragen':''}</span><span class="num">${x.m} Min</span>`;return m.id===mem.me?`<button data-a="edit" data-v="${esc(x.k)}">${b}<u>Ändern</u></button>`:`<div>${b}</div>`}).join('')}</div>`:''}</li>`}).join('')}</ul></section>
+   ${D.ms.length<2?'<button class="btn two" data-a="invite">Freunde einladen</button>':now&&!D.pre&&ms.some(m=>m.wk[w]==='open')?'<button class="btn two" data-a="remind">Gruppe erinnern</button>':''}
+   ${jk?`<p style="margin-top:10px"><button class="txt" data-a="joker">${st==='joker'?'Joker zurücknehmen':me.jok<jokers()?`Joker einsetzen (${jokers()-me.jok} übrig)`:''}</button></p>`:''}
+  </div>`}
+function vRank(D){
+  const any=D.ws.some(w=>w<D.cur);
+  return `<div class="top"><div class="in"><div class="bar"><h1>Rangliste</h1><button class="ic" data-a="set" aria-label="Einstellungen">${I.gear}</button></div>
+   <p class="lead">Wer am wenigsten Wochen auslässt, liegt vorn. Bei Gleichstand zählen die Minuten insgesamt.</p></div></div>
+  <div class="in"><ul class="rows">${D.act.map(m=>`<li class="rank"><div class="row"><span class="pl num">${m.rank}</span><i class="dot" style="background:${m.c}"></i><span class="n">${nm(m)}<small>${m.min} Min${m.run>1?`, ${m.run} in Folge`:''}</small></span><span class="r"><b class="${m.missed?'missc':'okc'}">${m.missed}</b><small>ausgelassen</small></span></div>
+   <div class="yr" role="img" aria-label="${m.done} Wochen geschafft, ${m.missed} ausgelassen">${D.ws.map(w=>`<i class="${m.wk[w]}"${m.wk[w]==='open'?` style="--p:${Math.round(100*m.sum(w)/rule(w).g)}%"`:''}></i>`).join('')}</div></li>`).join('')}</ul>
+   <p class="key"><span><i style="height:16px;background:var(--ok)"></i>geschafft</span><span><i style="height:9px;background:var(--miss)"></i>ausgelassen</span>${jokers()?'<span><i style="height:16px;box-shadow:inset 0 0 0 1px var(--soft)"></i>Joker</span>':''}<span><i style="height:4px;background:var(--rule)"></i>kommt noch</span></p>
+   ${any?'':`<div class="note"><p>Die erste Wertung steht nach dem Ende von KW ${kw(D.s)} am ${dLong(add(D.s,6))}.</p></div>`}
+   ${D.gone.length?`<section class="sec"><h2>Nicht mehr dabei</h2><p>${esc(D.gone.map(m=>m.n).join(', '))}</p></section>`:''}</div>`}
+function vCash(D){
+  const op=D.pot-D.paid,me=D.me,L=pool(),mine=me?[...me.fines].reverse():[],
+   payout=`<section class="sec"><h2>${D.over?'Auszahlung':'Auszahlung nach jetzigem Stand'}</h2>${D.pot&&D.win.length?`<ul class="rows">${D.win.map(m=>`<li><div class="row"><span class="pl num">${m.rank}</span><span class="n">${nm(m)}<small>${times(m.missed)} ausgelassen</small></span><b class="num">${eur(m.get)}</b></div></li>`).join('')}</ul>${D.over&&op?`<p>Erst auszahlen, wenn die offenen ${eur(op)} da sind.</p>`:''}`:`<p>Der Topf wird am ${dLong(add(D.e,6))} ${add(D.e,6).slice(0,4)} auf die ${winners()===1?'beste Person':'besten '+winners()} aufgeteilt.</p>`}</section>`;
+  return `<div class="top"><div class="in"><div class="bar"><h1>Kasse</h1><button class="ic" data-a="set" aria-label="Einstellungen">${I.gear}</button></div>
+   <p class="pot num">${eur(D.pot)}</p><div class="meter"><i style="width:${D.pot?100*D.paid/D.pot:0}%"></i></div>
+   <p class="lead">${D.pot?`${eur(D.paid)} überwiesen, ${eur(op)} noch offen`:'Noch hat niemand eine Woche ausgelassen.'}</p>
+   ${L?`<a class="btn" href="${esc(L)}" target="_blank" rel="noopener noreferrer">PayPal-Pool öffnen</a>`:`<button class="btn" data-a="pool">PayPal-Pool verlinken</button>`}</div></div>
+  <div class="in">${D.over?payout:''}<section class="sec"><h2>Deine ausgelassenen Wochen</h2>${mine.length?`<ul class="rows">${mine.map(x=>`<li><button class="chk" role="checkbox" aria-checked="${x.p}" data-a="paid" data-v="${x.w}"><i class="box">${I.ok}</i><span>KW ${kw(x.w)}<small>${x.p?'überwiesen':'noch nicht überwiesen'}</small></span><b class="num">${eur(x.f)}</b></button></li>`).join('')}</ul>`:'<p>Keine. Du musst nichts einzahlen.</p>'}</section>
+  ${D.pot?`<section class="sec"><h2>Alle Zahlungen</h2><ul class="rows">${D.ms.filter(m=>m.due).map(m=>`<li><div class="row"><i class="dot" style="background:${m.c}"></i><span class="n">${nm(m)}</span><span class="r num">${m.due-m.paid?`<b class="missc">${eur(m.due-m.paid)} offen</b>`:'<b class="okc">alles überwiesen</b>'}</span></div><div class="tags">${m.fines.map(x=>`<span class="${x.p?'p':'o'}">KW ${kw(x.w)} ${x.p?'überwiesen':'offen'}</span>`).join('')}</div></li>`).join('')}</ul>${op?'<button class="btn two" data-a="dun">An offene Zahlungen erinnern</button>':''}</section>`:''}
+  ${D.over?'':payout}</div>`}
+function draw(){
+  document.documentElement.dataset.t=mem.theme==='dark'||(mem.theme!=='light'&&matchMedia('(prefers-color-scheme:dark)').matches)?'dark':'light';
+  const app=$('app');
+  if(!mem.code||!mem.me||!S.m[mem.me]||!S.g.s){if(app.dataset.v==='start'&&!mem.code)return;app.dataset.v='start';return drawStart(app)}
+  app.dataset.v='main';const D=calc(),f=document.activeElement,fk=f&&f.closest&&f.closest('#app [data-a]'),sel=fk&&`#app [data-a="${fk.dataset.a}"]${fk.dataset.v?`[data-v="${fk.dataset.v}"]`:''}`;
+  app.className='';app.innerHTML=`<main>${tab==='woche'?vWeek(D):tab==='rang'?vRank(D):vCash(D)}</main><nav><div>${[['woche','Woche'],['rang','Rangliste'],['kasse','Kasse']].map(([k,t])=>`<button data-a="tab" data-v="${k}" ${tab===k?'aria-current="page"':''}>${I[k]}${t}</button>`).join('')}</div></nav>`;
+  if(sel){const b=document.querySelector(sel);if(b)b.focus({preventScroll:true})}}
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
+
+/* ---------- Start und Beitritt ---------- */
+const nextStart=()=>{const t=today();return t===mon(t)?t:add(mon(t),7)};
+const lastWeek=s=>{const y=+add(s,3).slice(0,4);return add(mon(y+1+'-01-04'),-7)};
+function drawStart(app){
+  app.className='start';
+  const n=$('fn')&&$('fn').value,foc=document.activeElement===$('fn')&&n!=null;
+  if(!mem.code){app.innerHTML=`<div class="top"><div class="in"><h1>Jede Woche Sport, sonst zahlst du ein.</h1><p class="lead">30 Minuten pro Woche. Wer auslässt, zahlt 5 € in den Topf. Am Jahresende bekommen ihn die besten drei.</p></div></div>
+    <form class="in form" data-f="new"><label>Dein Name<input id="fn" maxlength="24" autocomplete="given-name" required></label><label>Name der Gruppe<input id="fg" maxlength="40" value="Sport-Challenge" required></label><label>Erste Woche<input id="fs" type="date" value="${nextStart()}" required><small>Gezählt wird immer von Montag bis Sonntag. Ziel und Betrag kannst du später ändern.</small></label><button class="btn">Challenge starten</button><button type="button" class="btn two" data-a="paste">Ich habe einen Einladungslink</button></form>`;return}
+  const ms=members(),ok=!!S.g.s,h=hashM&&ms.find(m=>m.id===hashM);
+  if(h&&isApp()){mem.me=h.id;save();return draw()}
+  app.innerHTML=`<div class="top"><div class="in"><h1>${ok?esc(G('n','Sport-Challenge')):'Challenge wird geladen'}</h1><p class="lead">${ok?`${rule(mon(today())).g} Minuten Sport pro Woche, sonst ${eur(rule(mon(today())).f)} in den Topf. Start ist am ${dLong(start())}.`:'Das dauert ein paar Sekunden. Falls nichts kommt: Bitte jemanden aus der Gruppe, die App kurz zu öffnen.'}</p></div></div>
+   <div class="in form">${ok?`<form data-f="join" class="form" style="padding:0"><label>Dein Name<input id="fn" maxlength="24" autocomplete="given-name" value="${esc(n||'')}" required></label><button class="btn">Mitmachen</button></form>
+   ${ms.length?`<div class="f">Schon dabei? Dann wähle dich aus.<div class="chips">${(h?[h,...ms.filter(m=>m!==h)]:ms).map(m=>`<button data-a="iam" data-v="${m.id}">${esc(m.n)}</button>`).join('')}</div></div>`:''}`:''}
+   <p><button class="txt" data-a="leave0">Abbrechen</button></p></div>`;
+  if(foc&&$('fn')){$('fn').focus();$('fn').setSelectionRange(99,99)}}
+const setUrl=()=>{try{history.replaceState(null,'',mem.code?'#g='+mem.code+(mem.me?'&m='+mem.me:''):location.pathname)}catch(e){}};
+const linkOf=()=>location.origin+location.pathname+'#g='+mem.code;
+function readLink(t){const g=/[#&]g=([\w-]{16,64})/.exec(t),m=/[#&]m=([a-z0-9]{1,16})/.exec(t);return g?{g:g[1],m:m&&m[1]}:null}
+function join(code,m){mem.code=code;mem.me=null;hashM=m||null;S={g:{},m:{}};save();setUrl();connect();draw()}
+function enter(n){const used=members().map(m=>nint(m.ci,0,0,99)%COL.length),c=Math.max(0,COL.findIndex((x,i)=>!used.includes(i))),id=rid(10),t=mon(today());mem.me=id;put(id,'i',{n,c,f:t>start()?t:start()});setUrl();keep();draw()}
+const keep=()=>{try{navigator.storage.persist()}catch(e){}};
+
+/* ---------- Blätter ---------- */
+const dlg=$('dlg');let F={},back=null;
+function sheet(t,html,b){back=b||null;dlg.innerHTML=`<form class="sh" method="dialog" novalidate><header>${b?`<button type="button" class="ic bk" data-a="close" aria-label="Zurück">${I.l}</button>`:''}<h2 id="dt">${t}</h2>${b?'':`<button type="button" class="ic" data-a="close" aria-label="Schließen">${I.x}</button>`}</header>${html}</form>`;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
+const shut=()=>{if(back){const b=back;back=null;b()}else dlg.close()};
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+dlg.addEventListener('submit',e=>e.preventDefault());
+let tt;function toast(t){const o=$('toast');o.textContent=t;o.hidden=false;clearTimeout(tt);tt=setTimeout(()=>o.hidden=true,2600)}
+const stepper=(k,v,u,lab)=>`<div class="step" role="group" aria-label="${lab}"><button type="button" data-a="st" data-k="${k}" data-v="-1" aria-label="weniger">−</button><output id="o-${k}" class="num">${v} <small>${u}</small></output><button type="button" data-a="st" data-k="${k}" data-v="1" aria-label="mehr">+</button></div>`;
+const STEP={m:[5,5,600,'Min'],g:[5,5,600,'Min'],f:[1,0,100,'€'],w:[1,1,20,''],j:[1,0,12,'']};
+const chips=(k,a,f)=>`<div class="chips">${a.map(x=>`<button type="button" data-a="ch" data-k="${k}" data-v="${esc(x)}" aria-pressed="${String(F[k])===String(x)}">${f?f(x):esc(x)}</button>`).join('')}</div>`;
+function sLog(x){
+  const t=today(),d=x?x.d:week&&week<mon(t)?add(week,6):t,last=sessions(mem.me).slice(-1)[0];
+  F={k:x&&x.k,m:x?x.m:nint(Math.min(rule(mon(d)).g,60),30,5,600),a:x?x.a:last?last.a:'Gym',old:x};
+  const own=[...new Set([...sessions(mem.me).map(s=>s.a).reverse(),...SPORT])].slice(0,9);
+  sheet(x?'Eintrag ändern':'Sport eintragen',`${stepper('m',F.m,'Min','Dauer')}${chips('m',[15,30,45,60,90],v=>v+' Min')}<div class="f">Sportart${chips('a',own)}<input id="fa" maxlength="30" placeholder="Andere Sportart" aria-label="Andere Sportart" value="${own.includes(F.a)?'':esc(F.a)}"></div><label>Tag<input id="fd" type="date" value="${d}" max="${t}"></label><p class="err" id="er" hidden></p><button type="button" class="btn" data-a="savelog">${x?'Änderung speichern':'Eintragen'}</button>${x?'<button type="button" class="btn warn" data-a="dellog">Eintrag löschen</button>':''}`)}
+function sSet(){
+  const D=calc(),r=rule(D.pre?D.s:D.cur),row=(a,t,v,x='')=>`<li><button type="button" class="row" data-a="${a}" ${x}><span class="n">${t}</span><span class="r">${v}</span></button></li>`;
+  sheet('Einstellungen',`<button type="button" class="btn" data-a="invite">Freunde einladen</button>
+  <div class="f">Regeln für alle<ul class="set">${row('rule','Wochenziel',r.g+' Min')}${row('rule','Betrag bei Auslassen',eur(r.f))}${row('share','Topf geht an',winners()===1?'die beste Person':'die besten '+winners())}${row('share','Joker pro Person',jokers()||'aus')}${row('period','Zeitraum',`${fmt(D.s,{day:'numeric',month:'numeric',year:'numeric'})} bis ${fmt(add(D.e,6),{day:'numeric',month:'numeric',year:'numeric'})}`)}${row('pool','PayPal-Pool',pool()?'verlinkt':'fehlt noch')}${row('gname','Name der Gruppe',esc(G('n','Sport-Challenge')))}</ul></div>
+  <div class="f">Teilnehmer<ul class="set">${D.ms.map(m=>`<li><button type="button" class="row" data-a="mem" data-v="${m.id}"><i class="dot" style="background:${m.c}"></i><span class="n">${nm(m)}</span><span class="r">${m.x?'raus ab KW '+kw(m.x):'dabei'}</span></button></li>`).join('')}</ul></div>
+  <div class="f">Darstellung<div class="chips">${[['','Automatisch'],['light','Hell'],['dark','Dunkel']].map(([v,t])=>`<button type="button" data-a="theme" data-v="${v}" aria-pressed="${(mem.theme||'')===v}">${t}</button>`).join('')}</div></div>
+  <div class="f">Daten<ul class="set"><li><div class="row"><span class="n">Abgleich</span><span class="r" id="sync">${syncText()}</span></div></li>${row('export','Sicherung speichern','')}${row('import','Sicherung einlesen','')}</ul><small>Alles liegt auf jedem Handy der Gruppe und wird verschlüsselt abgeglichen. Den Einladungslink nur an Freunde geben: Wer ihn hat, kann mitmachen und Regeln ändern.</small></div>
+  <button type="button" class="btn warn" data-a="leave">Von diesem Gerät abmelden</button>`)}
+function sRule(){
+  const D=calc(),b=D.pre?D.s:D.cur,r=rule(b);F={g:r.g,f:r.f/100};
+  const op=[];for(let w=b;w<=D.e&&op.length<30;w=add(w,7))op.push(w);if(!op.length)op.push(b);
+  const def=D.pre||op.length<2?op[0]:op[1];
+  sheet('Regeln ändern',`<div class="f">Wochenziel${stepper('g',F.g,'Min','Wochenziel')}${chips('g',[30,45,60,90,120],v=>v+' Min')}</div><div class="f">Betrag bei Auslassen${stepper('f',F.f,'€','Betrag')}</div>
+  <label>Gilt ab<select id="fw">${op.map(w=>`<option value="${w}" ${w===def?'selected':''}>${w===D.cur?'dieser Woche':'KW '+kw(w)+', '+dLong(w)}</option>`).join('')}</select><small>Vergangene Wochen behalten ihre alte Regel. Die Änderung gilt für die ganze Gruppe.</small></label>
+  <button type="button" class="btn" data-a="saverule">Regeln speichern</button>
+  <div class="f">Verlauf<ul class="set">${rules().map((x,i,a)=>{const m=D.ms.find(y=>y.id===x.b);return `<li><div class="row"><span class="n">${x.g} Min, ${eur(x.f)}<small>ab KW ${kw(x.w)}, ${dLong(x.w)}${m?', von '+esc(m.n):''}</small></span>${x.w>D.cur&&i?`<button type="button" class="txt" data-a="delrule" data-v="${x.w}">Entfernen</button>`:''}</div></li>`}).join('')}</ul></div>`,sSet)}
+function sShare(){F={w:winners(),j:jokers()};sheet('Topf und Joker',`<div class="f">Auf wie viele Beste wird der Topf aufgeteilt?${stepper('w',F.w,'','Anzahl')}</div><div class="f">Joker pro Person${stepper('j',F.j,'','Joker')}<small>Für Krankheit oder Urlaub: Eine Woche mit Joker zählt nicht als ausgelassen und kostet nichts. Mit 0 gibt es keine Joker.</small></div><button type="button" class="btn" data-a="saveshare">Speichern</button>`,sSet)}
+function sPeriod(){const D=calc();sheet('Zeitraum',`<label>Erste Woche<input id="p1" type="date" value="${D.s}"></label><label>Letzte Woche<input id="p2" type="date" value="${add(D.e,6)}"><small>Gezählt werden ganze Wochen von Montag bis Sonntag.</small></label><p class="err" id="er" hidden></p><button type="button" class="btn" data-a="saveperiod">Speichern</button>`,sSet)}
+function sPool(b){sheet('PayPal-Pool',`<label>Link zum Pool<input id="pl" type="url" inputmode="url" placeholder="https://www.paypal.com/pools/…" value="${esc(G('l',''))}"><small>In PayPal den Pool öffnen, auf Teilen tippen und den Link hier einfügen. Danach kommt jeder mit einem Tipp hin.</small></label><p class="err" id="er" hidden></p><button type="button" class="btn" data-a="savepool">Link speichern</button>`,b)}
+function sMem(id){const m=members().find(x=>x.id===id);if(!m)return;F={id,c:nint(m.ci,0,0,99)%COL.length};
+  sheet(nm(m),`<label>Name<input id="mn" maxlength="24" value="${esc(m.n)}"></label><div class="f">Farbe<div class="chips">${COL.map((c,i)=>`<button type="button" class="c" style="background:${c}" data-a="ch" data-k="c" data-v="${i}" aria-pressed="${F.c===i}" aria-label="Farbe ${i+1}"></button>`).join('')}</div></div><label>Dabei ab<input id="mf" type="date" value="${m.f}"><small>Wochen davor zählen nicht.</small></label><button type="button" class="btn" data-a="savemem">Speichern</button><button type="button" class="btn warn" data-a="${m.x?'memin':'memout'}">${m.x?'Wieder mitmachen lassen':'Aus der Challenge nehmen'}</button><p class="hint">${m.x?'':'Ab dieser Woche zählt nichts mehr. Was schon in den Topf gehört, bleibt drin.'}</p>`,sSet)}
+function sAsk(t,p,btn,a,b){sheet(t,`<p>${p}</p><button type="button" class="btn warn" data-a="${a}">${btn}</button><button type="button" class="btn two" data-a="close">Abbrechen</button>`,b)}
+const fail=t=>{const e=$('er');e.textContent=t;e.hidden=false};
+async function share(o){try{if(navigator.share){await navigator.share(o);return}}catch(e){if(e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText([o.text,o.url].filter(Boolean).join('\n'));toast('Kopiert, jetzt im Chat einfügen')}catch(e){sheet('Zum Kopieren',`<input readonly value="${esc([o.text,o.url].filter(Boolean).join(' '))}">`)}}
+
+/* ---------- Aktionen ---------- */
+const A={
+  tab(v){tab=v;week=null;draw();scrollTo(0,0)},wk(v){week=add(week,+v);draw()},tog(v){opened[v]=!(opened[v]??v==='w'+mem.me);draw()},
+  nohint(){mem.noHint=1;save();draw()},set:sSet,close:shut,rule:sRule,share:sShare,period:sPeriod,
+  pool(){sPool(dlg.open?sSet:null)},mem:sMem,log(){sLog()},
+  edit(v){const x=sessions(mem.me).find(s=>s.k===v);if(x)sLog(x)},
+  st(v,el){const k=el.dataset.k,[s,lo,hi,u]=STEP[k];F[k]=Math.min(hi,Math.max(lo,(v>0?Math.floor(F[k]/s)+1:Math.ceil(F[k]/s)-1)*s));$('o-'+k).innerHTML=`${F[k]} <small>${u}</small>`;press(k)},
+  ch(v,el){const k=el.dataset.k;F[k]=k==='a'?v:+v;if(k==='a')$('fa').value='';const o=$('o-'+k);if(o)o.innerHTML=`${F[k]} <small>${STEP[k][3]}</small>`;press(k)},
+  savelog(){const d=$('fd').value,a=$('fa').value.trim()||F.a;if(!isDay(d))return fail('Wähle einen Tag aus.');if(d>today())return fail('Der Tag liegt in der Zukunft. Wähle heute oder früher.');
+    const w=mon(d),g=rule(w).g,sum=()=>sessions(mem.me).filter(s=>mon(s.d)===w).reduce((n,s)=>n+s.m,0),was=sum(),k=F.k||'s:'+rid(6),old=F.k&&S.m[mem.me][k][1];
+    put(mem.me,k,{d,m:F.m,a,c:old&&old.d===d&&old.m===F.m?old.c:Date.now()});dlg.close();const D=calc();week=w>D.cur||(w<D.s&&!(D.pre&&w===D.cur))?null:w;tab='woche';draw();
+    toast(was<g&&sum()>=g?'Geschafft! Die Woche ist sicher.':`${F.m} Min ${old?'gespeichert':'eingetragen'}`)},
+  dellog(){put(mem.me,F.k,null);dlg.close();draw();toast('Eintrag gelöscht')},
+  paid(v){const p=!flag(mem.me,'p:'+v);put(mem.me,'p:'+v,p?1:0);draw();toast(p?`KW ${kw(v)} als überwiesen abgehakt`:`KW ${kw(v)} ist wieder offen`)},
+  joker(){const on=flag(mem.me,'j:'+week);if(!on&&calc().me.jok>=jokers())return;put(mem.me,'j:'+week,on?0:1);draw();toast(on?'Joker zurückgenommen':'Joker eingesetzt')},
+  saverule(){const w=$('fw').value;put('g','r:'+w,{g:F.g,f:Math.round(F.f*100),b:mem.me});draw();sSet();toast(`Ab KW ${kw(w)}: ${F.g} Min, ${eur(Math.round(F.f*100))}`)},
+  delrule(v){put('g','r:'+v,null);draw();sRule();toast('Regel entfernt')},
+  saveshare(){const {w,j}=F;put('g','w',w);put('g','j',j);draw();sSet();toast('Gespeichert')},
+  saveperiod(){const a=$('p1').value,b=$('p2').value;if(!isDay(a)||!isDay(b))return fail('Wähle beide Tage aus.');if(mon(b)<mon(a))return fail('Die letzte Woche liegt vor der ersten.');if((U(b)-U(a))/DAY>1100)return fail('Höchstens drei Jahre sind möglich.');
+    const os=start();for(const m of members())if(m.f===os&&!m.x)put(m.id,'i',{...m.raw,f:mon(a)});put('g','s',mon(a));put('g','e',mon(b));draw();sSet();toast('Zeitraum gespeichert')},
+  savepool(){let v=$('pl').value.trim();if(v&&!/^https?:\/\//.test(v))v='https://'+v;const o=S.g.l;if(v){try{const u=new URL(v);if(!/(^|\.)paypal\.(com|me)$/.test(u.hostname))throw 0;u.protocol='https:';v=u.href}catch(e){return fail('Das ist kein PayPal-Link. Er muss mit paypal.com oder paypal.me beginnen.')}}put('g','l',v||null);draw();shut();toast(v?'PayPal-Pool verlinkt':'Link entfernt')},
+  gname(){sheet('Name der Gruppe',`<label>Name<input id="gn" maxlength="40" value="${esc(G('n','Sport-Challenge'))}"></label><button type="button" class="btn" data-a="savegn">Speichern</button>`,sSet)},
+  savegn(){const v=$('gn').value.trim();if(v)put('g','n',v);sSet()},
+  savemem(){const m=members().find(x=>x.id===F.id),n=$('mn').value.trim(),f=$('mf').value;put(F.id,'i',{...m.raw,n:n||m.n,c:F.c,f:isDay(f)?mon(f):m.f});draw();sSet();toast('Gespeichert')},
+  memout(){const m=members().find(x=>x.id===F.id);put(m.id,'i',{...m.raw,x:mon(today())});draw();sSet()},
+  memin(){const m=members().find(x=>x.id===F.id);for(let w=m.x,i=0;w<mon(today())&&i<200;w=add(w,7),i++)put(m.id,'o:'+w,1);put(m.id,'i',{...m.raw,x:null});draw();sSet()},
+  theme(v){mem.theme=v;save();draw();const t=dlg.scrollTop;sSet();dlg.scrollTop=t},
+  invite(){share({text:`Mach mit bei „${G('n','Sport-Challenge')}“: ${rule(mon(today())).g} Minuten Sport pro Woche, sonst ${eur(rule(mon(today())).f)} in den Topf.`,url:linkOf()})},
+  remind(){const D=calc(),w=D.cur,L=D.ms.filter(m=>m.wk[w]==='open').map(m=>`${m.n} (noch ${rule(w).g-m.sum(w)} Min)`);share({text:`Bis Sonntag fehlen noch: ${L.join(', ')}. Sonst ${eur(rule(w).f)} in den Topf!`})},
+  dun(){const D=calc(),L=D.ms.filter(m=>m.due>m.paid).map(m=>`${m.n} ${eur(m.due-m.paid)}`),o={text:`Noch offen für den Topf: ${L.join(', ')}.`};if(pool())o.url=pool();share(o)},
+  async export(){const f=new File([JSON.stringify({app:'sportlog',code:mem.code,S})],`sport-log-${today()}.json`,{type:'application/json'});try{if(isIOS&&navigator.canShare&&navigator.canShare({files:[f]}))return await navigator.share({files:[f]})}catch(e){return}const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9e3)},
+  import(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{try{const o=JSON.parse(await i.files[0].text());if(o.app!=='sportlog'||!o.S)throw 0;if(o.code!==mem.code)return toast('Die Sicherung gehört zu einer anderen Gruppe');merge('g',o.S.g);for(const k in o.S.m)merge(k,o.S.m[k]);save();push('g');Object.keys(S.m).forEach(push);draw();toast('Sicherung eingelesen')}catch(e){toast('Das ist keine Sport-Log-Sicherung')}};i.click()},
+  leave(){sAsk('Von diesem Gerät abmelden?','Deine Einträge bleiben bei der Gruppe. Mit dem Einladungslink kommst du wieder rein, also schick ihn dir vorher selbst.','Abmelden','leave2',sSet)},
+  leave2(){dlg.close();A.leave0()},leave0(){mem={theme:mem.theme};S={g:{},m:{}};hashM=null;tab='woche';week=null;save();setUrl();connect();draw()},
+  iam(v){mem.me=v;save();setUrl();keep();draw()},
+  paste(){sheet('Einladungslink einfügen',`<label>Link<input id="il" type="url" placeholder="https://…#g=…"></label><p class="err" id="er" hidden></p><button type="button" class="btn" data-a="dopaste">Beitreten</button>`)},
+  dopaste(){const l=readLink($('il').value);if(!l)return fail('In dem Link fehlt der Gruppencode. Kopiere ihn noch einmal ganz.');dlg.close();join(l.g,l.m)},
+  swap(){const h=F.h;dlg.close();join(h.g,h.m)}
+};
+function press(k){document.querySelectorAll(`#dlg [data-a=ch][data-k=${k}]`).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===String(F[k])))}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a](b.dataset.v,b)});
+$('app').addEventListener('submit',e=>{e.preventDefault();const n=$('fn').value.trim();if(!n)return;
+  if(e.target.dataset.f==='new'){const s=mon($('fs').value||nextStart());mem.code=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');S={g:{},m:{}};
+    put('g','n',$('fg').value.trim()||'Sport-Challenge');put('g','s',s);put('g','e',lastWeek(s));put('g','w',3);enter(n);put('g','r:'+s,{g:30,f:500,b:mem.me});connect();draw()}
+  else enter(n);scrollTo(0,0)});
+let day=today();setInterval(()=>{if(day!==today()){day=today();week=null;draw()}},30000);
+
+/* ---------- Los ---------- */
+function boot(){
+  const h=readLink(location.hash);
+  if(h&&!mem.code)return join(h.g,h.m);
+  setUrl();connect();draw();
+  if(h&&h.g!==mem.code&&!isApp()){F={h};sheet('Zur neuen Gruppe wechseln?',`<p>Du bist auf diesem Gerät schon in „${esc(G('n','Sport-Challenge'))}“. Der Link gehört zu einer anderen Gruppe.</p><button type="button" class="btn" data-a="swap">Wechseln</button><button type="button" class="btn two" data-a="close">Hier bleiben</button>`)}}
+addEventListener('hashchange',()=>{const h=readLink(location.hash);if(h&&h.g!==mem.code)boot()});
+// iPhone übernimmt beim Ablegen die aktuelle Adresse samt Gruppencode, deshalb dort ohne Manifest
+if(!isIOS){const l=document.createElement('link');l.rel='manifest';l.href='manifest.webmanifest';document.head.append(l)}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+boot();
+</script>
+</body>
+</html>
